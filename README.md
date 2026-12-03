@@ -10,7 +10,7 @@ Pre-flight checklist + flight log for Part 107 drone operators. Offline-first PW
 
 - **Pre-flight checklist** — 8 sections, 50+ items aligned to 14 CFR Part 107
 - **Flight log** — multi-flight per mission, battery voltage, takeoff/landing, free-text notes
-- **PDF export** — jsPDF, FAA-rubric-ready, no print dialog (works in iOS Safari)
+- **PDF export** — jsPDF, a pre-flight documentation record, no print dialog (works in iOS Safari)
 - **Offline-first** — service worker + IndexedDB outbox; flush on reconnect
 - **Live weather** — NOAA gridpoint forecast, ZIP→lat/lon via free Census geocoder
 - **Personal minimums** — set your own wind, gust, crosswind, and cloud-cover limits; every pre-flight checks the forecast against them. A limit the forecast can't report shows as *unchecked*, never as passing.

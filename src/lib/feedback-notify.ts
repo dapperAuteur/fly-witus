@@ -11,7 +11,7 @@
 
 import { env } from "./env";
 import { feedbackTypeLabel, type FeedbackType } from "./feedback-api";
-import { pushToInbox, type InboxPriority } from "./inbox";
+import { pushToInbox, type InboxEvent, type InboxPriority } from "./inbox";
 import { sendEmail } from "./mailer";
 
 const FALLBACK_RECIPIENT = "bam@awews.com";
@@ -66,7 +66,16 @@ export async function notifyOfFeedback(input: FeedbackNotifyInput): Promise<void
 
   // Channel 2 — WitUS Inbox. pushToInbox already no-ops + fail-softs when
   // hasInbox is false, so no guard needed here.
-  await pushToInbox({
+  await pushToInbox(feedbackInboxEvent(input));
+}
+
+/**
+ * The Inbox event for one help-bubble submission. The visitor's user agent is NOT forwarded:
+ * it stays in the feedback_submissions row and the admin email above, and the payload links to
+ * the admin queue for the full record. Nothing in this repo's docs asks for it in the Inbox.
+ */
+export function feedbackInboxEvent(input: FeedbackNotifyInput): InboxEvent {
+  return {
     form_type: `fly_witus_${input.type}`,
     submitter_email: input.submitterEmail ?? undefined,
     priority: inboxPriority(input.type),
@@ -75,9 +84,8 @@ export async function notifyOfFeedback(input: FeedbackNotifyInput): Promise<void
       type: input.type,
       message: input.message,
       pageUrl: input.pageUrl ?? undefined,
-      userAgent: input.userAgent ?? undefined,
-      attachments,
+      attachments: input.attachments ?? [],
       adminQueueUrl: ADMIN_QUEUE_URL,
     },
-  });
+  };
 }

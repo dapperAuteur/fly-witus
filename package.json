@@ -17,6 +17,7 @@
     "verify:documents": "tsx scripts/verify-documents.ts",
     "verify:sso": "tsx scripts/verify-silent-sso.ts",
     "verify:sign-out": "tsx scripts/verify-sign-out-local.ts",
+    "verify:inbox": "tsx scripts/verify-inbox-contract.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file=.env.local scripts/migrate.ts",
     "db:migrate:prod": "tsx scripts/migrate.ts",

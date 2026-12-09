@@ -3,7 +3,12 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useSession } from "@/lib/auth-client";
-import { FEEDBACK_TYPES, feedbackTypeLabel, type FeedbackType } from "@/lib/feedback-api";
+import {
+  contactEmailSchema,
+  FEEDBACK_TYPES,
+  feedbackTypeLabel,
+  type FeedbackType,
+} from "@/lib/feedback-api";
 import {
   canUploadAttachments,
   uploadAttachment,
@@ -140,6 +145,14 @@ export function HelpBubble() {
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!message.trim()) return;
+    // Same reply-email rule as the server and the WitUS Inbox, checked before the round trip.
+    if (!session) {
+      const emailCheck = contactEmailSchema.safeParse(email.trim());
+      if (!emailCheck.success) {
+        setError(emailCheck.error.issues[0]?.message ?? "Enter a valid email address.");
+        return;
+      }
+    }
     setSubmitting(true);
     setError(null);
     try {
@@ -257,8 +270,8 @@ export function HelpBubble() {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Email (optional — so we can reply)"
-                  maxLength={320}
+                  placeholder="Email (optional, so we can reply)"
+                  maxLength={255}
                   className="w-full px-3 py-2 border border-border rounded-md text-sm"
                 />
               )}

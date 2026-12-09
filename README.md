@@ -261,7 +261,8 @@ src/
     ├── profile-api.ts
     ├── outbox-trigger.ts         # WitUS Outbox social-draft fan-out
     ├── outbox-mission-caption.ts
-    ├── inbox.ts                  # WitUS Inbox push
+    ├── inbox.ts                  # WitUS Inbox push (shapes, signs, logs form_type + status)
+    ├── inbox-contract.ts         # The Inbox's field limits + toInboxContract (npm run verify:inbox)
     ├── sentry-scrub.ts           # beforeSend PII/credential scrubber
     └── admin-notify.ts
 ```

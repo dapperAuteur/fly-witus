@@ -59,7 +59,10 @@ sessions, data, and deletion rather than credentials.
 - **Help bubble** (bottom-right on every page, `src/components/help-bubble.tsx`)
   — submit a bug, feedback, or question. Works signed-in or signed-out. Each
   submission is stored (`feedback_submissions`), emailed to the admin, and
-  pushed to the WitUS Inbox/Triage bus.
+  pushed to the WitUS Inbox/Triage bus. The optional reply email must be a
+  valid address of 255 characters or fewer (the Inbox's own rule). The
+  browser's user agent is kept in the stored row and the admin email, not
+  sent to the Inbox.
 - **Help center** at [`/help`](https://fly.witus.online/help) — searchable docs
   (fuzzy search, `src/lib/help-search.ts`).
 

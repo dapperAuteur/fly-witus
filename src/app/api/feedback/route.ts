@@ -16,8 +16,13 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   const parsed = feedbackInputSchema.safeParse(body);
   if (!parsed.success) {
+    // Name the field the visitor can fix (the reply email or the message); the help bubble
+    // shows `error` as-is.
+    const fieldIssue = parsed.error.issues.find(
+      (i) => i.path[0] === "contactEmail" || i.path[0] === "message",
+    );
     return NextResponse.json(
-      { error: "Invalid feedback payload", details: parsed.error.flatten() },
+      { error: fieldIssue?.message ?? "Invalid feedback payload", details: parsed.error.flatten() },
       { status: 400 },
     );
   }

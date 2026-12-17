@@ -1,0 +1,116 @@
+# Migrate the production database after a merge to main, so nobody pastes a connection string.
+# Post-deploy automation rule (gemini/witus CLAUDE.md, shared rules v9). Template: ride-wit-us
+# .github/workflows/migrate-production.yml.
+#
+# Runs when a push to main changes a migration, the migrate script or the Drizzle config, and on
+# demand (Actions -> "Migrate production database" -> Run workflow). It reads one repository secret,
+# NEON_DIRECT_URL: the Neon DIRECT (unpooled) connection string for the production branch of the
+# Neon project in the repository variable NEON_PROJECT_ID (winter-haze-24056039). The job hands it
+# to scripts/migrate.ts as DATABASE_URL_UNPOOLED, the first name that script reads. Set it once
+# without copying the value (docs/01-operations.md, "Production migrations"):
+#   neon connection-string main --project-id winter-haze-24056039 | gh secret set NEON_DIRECT_URL --repo dapperAuteur/fly-witus
+# GitHub masks the value in every log line. The job fails closed when the secret is missing. The
+# script prints the host, database and role it connects to, never the password.
+#
+# Safe to run twice: Drizzle's migrator applies only journal entries newer than the newest row in
+# drizzle.__drizzle_migrations, so a second run changes nothing. scripts/migrate.ts has no status
+# mode, so the job reads that table with psql before and after the run (read-only).
+#
+# Timing: Vercel deploys the same push in parallel. Keep migrations additive (new tables, new
+# nullable columns) so the old code keeps working while this runs.
+name: Migrate production database
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/db/migrations/**"
+      - "scripts/migrate.ts"
+      - "drizzle.config.ts"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migrate-production
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Require NEON_DIRECT_URL
+        id: require
+        env:
+          NEON_DIRECT_URL: ${{ secrets.NEON_DIRECT_URL }}
+        run: |
+          if [ -z "$NEON_DIRECT_URL" ]; then
+            echo "::error::Set the repository secret NEON_DIRECT_URL (see docs/01-operations.md, Production migrations)."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      # Node 24, matching ci.yml.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Status before
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.NEON_DIRECT_URL }}
+          PGCONNECT_TIMEOUT: "15"
+        run: |
+          before=$(psql "$DATABASE_URL_UNPOOLED" -X -A -t \
+            -c "select count(*) from drizzle.__drizzle_migrations" 2>/dev/null || echo "unknown (no ledger table yet, or no connection)")
+          files=$(ls -1 src/db/migrations/*.sql | wc -l | tr -d ' ')
+          echo "Before: $before migration(s) recorded in drizzle.__drizzle_migrations, $files in the repo."
+          echo "LEDGER_BEFORE=$before" >> "$GITHUB_ENV"
+
+      - name: Migrate
+        id: migrate
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.NEON_DIRECT_URL }}
+        run: npm run db:migrate:prod
+
+      - name: Summary
+        if: always() && steps.require.outcome == 'success'
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.NEON_DIRECT_URL }}
+          PGCONNECT_TIMEOUT: "15"
+          EVENT: ${{ github.event_name }}
+          SHA: ${{ github.sha }}
+          MIGRATE_OUTCOME: ${{ steps.migrate.outcome }}
+        run: |
+          after=$(psql "$DATABASE_URL_UNPOOLED" -X -A -t \
+            -c "select count(*) from drizzle.__drizzle_migrations" 2>/dev/null || echo "unknown")
+          files=$(ls -1 src/db/migrations/*.sql | wc -l | tr -d ' ')
+          echo "After: $after migration(s) recorded, $files in the repo (migrate step: $MIGRATE_OUTCOME)."
+          {
+            echo "### Production migrations (Fly.WitUS)"
+            echo
+            echo "- Trigger: $EVENT at \`${SHA:0:7}\`"
+            echo "- Migrate step (\`npm run db:migrate:prod\`): $MIGRATE_OUTCOME"
+            echo "- Recorded in drizzle.__drizzle_migrations before: ${LEDGER_BEFORE:-unknown}, after: $after"
+            echo "- Migration files in the repo: $files"
+            echo
+            echo "Migration files in the repo:"
+            echo
+            echo '```'
+            ls -1 src/db/migrations/*.sql
+            echo '```'
+            echo
+            echo "Rows in drizzle.__drizzle_migrations (id, created_at = journal \"when\"):"
+            echo
+            echo '```'
+            psql "$DATABASE_URL_UNPOOLED" -X -A -t \
+              -c "select id || ' ' || created_at from drizzle.__drizzle_migrations order by id" \
+              2>/dev/null || echo "(could not read the history table)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

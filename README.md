@@ -86,6 +86,8 @@ npm run dev                        # http://localhost:3000
 
 Required env: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `ADMIN_EMAIL`. Stripe / Mailgun / Cloudinary / CashApp env are optional for local dev — features they back surface a friendly fallback when their env is absent.
 
+Production migrations run on every merge to `main` that adds one: [docs/01-operations.md](./docs/01-operations.md) has the workflow, the secret it reads and the manual fallback.
+
 ### Error monitoring (Better Stack)
 
 Crash reporting runs through `@sentry/nextjs`, pointed at a **Better Stack** source (Better Stack ingests the Sentry protocol, so the SDK and the "DSN" are Sentry's; the destination is not). It is **completely inert until a DSN is set**: `sentry.server.config.ts`, `sentry.edge.config.ts`, and `src/instrumentation-client.ts` each skip `Sentry.init()` when their DSN env var is empty, so no init, no network calls, and no behaviour change in local dev or on a deploy without the vars.
